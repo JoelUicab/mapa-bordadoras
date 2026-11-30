@@ -1,146 +1,2220 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bordadoras de Yucatán — Mapa Interactivo</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link
-        id="leaflet-css-primary"
-        rel="stylesheet"
-        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        onerror="loadFallbackLeafletCSS()"
-    />
-    <link rel="stylesheet" href="styles.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArtesanasMap — Plataforma de bordadoras de Campeche y Yucatán</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+          },
+          colors: {
+            pergamino: '#fbf8f2',
+            borde: '#e8e0d2',
+            bugambilia: '#8e1948',
+            bugambiliaOscura: '#6e1136',
+            maya: '#145369',
+            mayaClaro: '#e3f1f6',
+            oro: '#b87a14',
+            oroClaro: '#fdf5e4',
+            cafe: '#2f1b12',
+            cafeOscuro: '#1e100a',
+            tinta: '#261710',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #fbf8f2;
+      color: #261710;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    h1, h2.editorial-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    /* Guarda geométrica superior sutil inspirada en bordados peninsulares */
+    .guarda-artesanal {
+      height: 10px;
+      background-color: #2f1b12;
+      background-image:
+        linear-gradient(135deg, #b87a14 25%, transparent 25%),
+        linear-gradient(225deg, #8e1948 25%, transparent 25%),
+        linear-gradient(45deg, #145369 25%, transparent 25%),
+        linear-gradient(315deg, #d4982a 25%, #2f1b12 25%);
+      background-position: 10px 0, 10px 0, 0 0, 0 0;
+      background-size: 20px 10px;
+      background-repeat: repeat-x;
+    }
+
+    .textil-panel-bg {
+      background-color: #2f1b12;
+      background-image:
+        radial-gradient(circle at 15% 18%, rgba(20, 83, 105, 0.32), transparent 46%),
+        radial-gradient(circle at 86% 82%, rgba(142, 25, 72, 0.36), transparent 48%),
+        repeating-linear-gradient(45deg, rgba(184, 122, 20, 0.08) 0px, rgba(184, 122, 20, 0.08) 2px, transparent 2px, transparent 14px);
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .panel-enter {
+      animation: fadeSlideIn 0.22s ease-out forwards;
+    }
+
+    @keyframes pulseMarker {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.35); opacity: 0; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+
+    .marker-pulse {
+      animation: pulseMarker 2.2s infinite;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f3ede2;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbbda6;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #8e1948;
+    }
+  </style>
 </head>
-<body>
-    <div id="toastBanner" class="toast-banner" role="status" aria-live="polite"></div>
+<body class="min-h-screen flex flex-col antialiased selection:bg-bugambilia selection:text-white">
 
-    <div class="page-shell">
-        <div id="mainLayout" class="main-layout">
-            <!-- Columna izquierda: Mapa amplio unido al bloque + Barra inferior -->
-            <div class="map-column">
-                <div class="map-frame-wrapper">
-                    <div id="map" role="region" aria-label="Mapa interactivo de bordadoras y talleres de Yucatán"></div>
+  <!-- ===================================================================== -->
+  <!-- 1. PANTALLA DE LOGIN CON DOS TIPOS DE INICIO                         -->
+  <!-- ===================================================================== -->
+  <div id="login-screen" class="fixed inset-0 z-50 overflow-y-auto bg-pergamino flex flex-col justify-between transition-opacity duration-300">
+    <div class="guarda-artesanal w-full shrink-0"></div>
 
-                    <!-- Respaldo SVG local de Yucatán con pines si los mosaicos tardan o fallan -->
-                    <div id="svgFallbackLayer" class="svg-fallback-layer" aria-hidden="true">
-                        <svg id="yucatanSvgFallback" viewBox="0 0 800 520" class="w-full h-full">
-                            <rect x="0" y="0" width="800" height="520" fill="#dbeafe"></rect>
-                            <polygon
-                                points="125,155 265,95 480,82 670,96 685,155 645,380 420,405 215,365 140,255"
-                                fill="#fefce8"
-                                stroke="#991b1b"
-                                stroke-width="2.5"
-                            ></polygon>
-                            <text x="415" y="238" text-anchor="middle" fill="#475569" font-size="18" font-weight="700">
-                                Estado de Yucatán · Mapa Local
-                            </text>
-                            <g id="fallbackPinsGroup"></g>
-                        </svg>
-                    </div>
-                </div>
+    <div class="flex-1 flex items-center justify-center px-4 py-6 sm:px-6 lg:px-8">
+      <div class="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-borde overflow-hidden grid grid-cols-1 lg:grid-cols-12">
 
-                <!-- Barra inferior: Capa base + Marcas visibles + Centrar en Yucatán -->
-                <div class="bottom-controls-bar">
-                    <div class="basemap-group" role="group" aria-label="Capa base del mapa">
-                        <span class="basemap-label">Capa base:</span>
-                        <button type="button" data-basemap="osm" class="basemap-btn active">Estándar</button>
-                        <button type="button" data-basemap="satelite" class="basemap-btn">Satélite</button>
-                    </div>
-
-                    <div class="right-map-meta">
-                        <span id="visibleMarksCounter" class="visible-count-text">Marcas visibles: 0</span>
-                        <button id="centerYucatanBtn" type="button" class="center-yucatan-btn">
-                            Centrar en Yucatán
-                        </button>
-                    </div>
-                </div>
+        <!-- Columna izquierda: Identidad visual de ArtesanasMap -->
+        <div class="lg:col-span-5 textil-panel-bg text-white p-6 sm:p-8 flex flex-col justify-between">
+          <div class="space-y-5">
+            <div class="flex items-center gap-3.5">
+              <div class="w-16 h-16 rounded-full bg-pergamino p-1 shadow-lg ring-2 ring-oro shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 120 120" class="w-full h-full" aria-hidden="true">
+                  <circle cx="60" cy="60" r="54" fill="#fbf8f2" stroke="#8e1948" stroke-width="3" stroke-dasharray="6 3"/>
+                  <circle cx="60" cy="14" r="6" fill="#be123c"/><circle cx="60" cy="14" r="2.2" fill="#facc15"/>
+                  <circle cx="92" cy="26" r="5.5" fill="#145369"/><circle cx="92" cy="26" r="2" fill="#facc15"/>
+                  <circle cx="105" cy="58" r="6" fill="#8e1948"/><circle cx="105" cy="58" r="2.2" fill="#facc15"/>
+                  <circle cx="28" cy="26" r="5.5" fill="#15803d"/><circle cx="28" cy="26" r="2" fill="#facc15"/>
+                  <circle cx="15" cy="58" r="6" fill="#145369"/><circle cx="15" cy="58" r="2.2" fill="#ffffff"/>
+                  <circle cx="48" cy="50" r="9" fill="#92400e"/>
+                  <path d="M35 78 C35 64, 61 64, 61 78 Z" fill="#ffffff" stroke="#be123c" stroke-width="2"/>
+                  <circle cx="73" cy="53" r="8" fill="#78350f"/>
+                  <path d="M61 78 C61 66, 85 66, 85 78 Z" fill="#ffffff" stroke="#8e1948" stroke-width="2"/>
+                  <rect x="24" y="81" width="72" height="20" rx="10" fill="#8e1948"/>
+                  <text x="60" y="95" text-anchor="middle" fill="#ffffff" font-weight="800" font-size="13" letter-spacing="1">MAPB</text>
+                </svg>
+              </div>
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-widest text-oro">Plataforma Textil</p>
+                <h2 class="editorial-title text-3xl font-bold leading-none mt-0.5">Artesanas<span class="text-amber-300">Map</span></h2>
+                <p class="text-xs text-amber-100/85 mt-1">Bordadoras de Campeche y Yucatán</p>
+              </div>
             </div>
 
-            <!-- Columna compacta entre el mapa y el directorio: Submenú desplegable unido -->
-            <div id="sideSubmenuColumn" class="side-submenu-column">
-                <aside id="detachedSubmenuPanel" class="detached-submenu-panel" aria-label="Talleres de la categoría seleccionada">
-                    <div class="submenu-header">
-                        <div class="submenu-header-left">
-                            <span id="submenuSwatch" class="submenu-swatch" style="background-color:#b91c1c;"></span>
-                            <h2 id="submenuHeading" class="submenu-heading">Categoría</h2>
-                        </div>
-                        <button id="closeDetachedSubmenuBtn" type="button" class="submenu-close-btn" title="Cerrar submenú" aria-label="Cerrar submenú">
-                            &times;
-                        </button>
-                    </div>
-                    <div id="submenuWorkshopList" class="submenu-items-scroll"></div>
-                </aside>
+            <p class="text-sm text-amber-50/90 leading-relaxed">
+              Conecta a compradores y visitantes con las maestras bordadoras de Campeche y Yucatán, promoviendo comercio justo, piezas auténticas y preservación de las puntadas tradicionales.
+            </p>
+
+            <div class="rounded-2xl bg-cafeOscuro/80 border border-oro/30 p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold text-amber-300">
+                <span>Tradición peninsular</span>
+                <span class="px-2 py-0.5 rounded-full bg-maya/80 text-sky-100 text-[10px]">Campeche · Yucatán</span>
+              </div>
+              <svg viewBox="0 0 280 36" class="w-full h-8" aria-hidden="true">
+                <g fill="none" stroke-width="2.2">
+                  <path d="M0 18 L18 4 L36 18 L18 32 Z" stroke="#e5a93c"/>
+                  <circle cx="18" cy="18" r="3.5" fill="#22d3ee" stroke="none"/>
+                  <path d="M54 18 L72 4 L90 18 L72 32 Z" stroke="#f472b6"/>
+                  <circle cx="72" cy="18" r="3.5" fill="#facc15" stroke="none"/>
+                  <path d="M108 18 L126 4 L144 18 L126 32 Z" stroke="#38bdf8"/>
+                  <circle cx="126" cy="18" r="3.5" fill="#fb7185" stroke="none"/>
+                  <path d="M162 18 L180 4 L198 18 L180 32 Z" stroke="#e5a93c"/>
+                  <circle cx="180" cy="18" r="3.5" fill="#22d3ee" stroke="none"/>
+                  <path d="M216 18 L234 4 L252 18 L234 32 Z" stroke="#f472b6"/>
+                  <circle cx="234" cy="18" r="3.5" fill="#facc15" stroke="none"/>
+                </g>
+              </svg>
+              <p class="text-[11px] text-amber-100/75">
+                Punto de cruz · Xooc · Tadz'ib · Punto relleno
+              </p>
             </div>
+          </div>
 
-            <!-- Columna derecha: Directorio de bordadoras unido al bloque -->
-            <div class="directory-column">
-                <section class="directory-card" aria-label="Directorio de bordadoras de Yucatán">
-                    <div id="directoryHeaderToggle" class="directory-header" role="button" tabindex="0" aria-expanded="true">
-                        <h1 class="directory-title">Bordadoras de Yucatán</h1>
-                        <span id="directoryHeaderCaret" class="directory-caret">&#9660;</span>
-
-                        <div class="pin-corner-tab" aria-hidden="true">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="#9ca3af">
-                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                            </svg>
-                        </div>
-                    </div>
-
-                    <div id="directoryBody" class="directory-body">
-                        <div class="directory-search-box">
-                            <input
-                                id="directorySearchInput"
-                                class="directory-search-input"
-                                type="text"
-                                placeholder="Buscar taller, bordadora o municipio..."
-                                autocomplete="off"
-                            />
-                        </div>
-                        <div id="categoriesRowsContainer"></div>
-                    </div>
-                </section>
-            </div>
+          <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-amber-100/75">
+            <span>Cultura viva y comercio justo</span>
+            <span class="font-bold text-amber-300">ArtesanasMap</span>
+          </div>
         </div>
+
+        <!-- Columna derecha: Selector de los 2 tipos de inicio + Formulario -->
+        <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-5 bg-white">
+          <div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-tinta leading-tight">Iniciar sesión en ArtesanasMap</h1>
+            <p class="text-xs sm:text-sm text-stone-600 mt-1">
+              Elige tu tipo de inicio: <strong class="text-tinta">Usuarios / Artesanas</strong> para ver y comprar, o <strong class="text-tinta">Administrador</strong> para gestionar la plataforma.
+            </p>
+          </div>
+
+          <!-- Dos tipos de inicio -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="tablist" aria-label="Tipos de inicio">
+            <button
+              type="button"
+              id="login-type-usuario"
+              role="tab"
+              aria-selected="true"
+              onclick="setLoginType('usuario')"
+              class="p-4 rounded-2xl border-2 border-bugambilia bg-rose-50/50 text-left transition cursor-pointer shadow-2xs"
+            >
+              <div class="flex items-center justify-between">
+                <span class="w-9 h-9 rounded-xl bg-bugambilia text-white flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-bugambilia text-white">Ver y comprar</span>
+              </div>
+              <p class="font-extrabold text-sm text-tinta mt-3">Usuarios / Artesanas</p>
+              <p class="text-[11px] text-stone-600 mt-0.5">Catálogo, carrito, mapa, fichas y técnicas</p>
+            </button>
+
+            <button
+              type="button"
+              id="login-type-admin"
+              role="tab"
+              aria-selected="false"
+              onclick="setLoginType('admin')"
+              class="p-4 rounded-2xl border-2 border-borde bg-pergamino hover:border-maya text-left transition cursor-pointer"
+            >
+              <div class="flex items-center justify-between">
+                <span class="w-9 h-9 rounded-xl bg-cafe text-amber-300 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cafe text-amber-300">Gestión</span>
+              </div>
+              <p class="font-extrabold text-sm text-tinta mt-3">Administrador</p>
+              <p class="text-[11px] text-stone-600 mt-0.5">Panel, bordadoras, usuarios y administración</p>
+            </button>
+          </div>
+
+          <!-- Botones rápidos de demostración -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-pergamino border border-borde rounded-2xl p-3">
+            <span class="text-xs font-bold text-tinta">Demo rápida:</span>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onclick="fillDemoCredentials('usuario')"
+                class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-bugambilia text-bugambilia hover:text-white text-xs font-extrabold transition cursor-pointer"
+              >
+                Rellenar Usuario / Artesana
+              </button>
+              <button
+                type="button"
+                onclick="fillDemoCredentials('admin')"
+                class="px-3 py-1.5 rounded-xl bg-mayaClaro hover:bg-maya text-maya hover:text-white text-xs font-extrabold transition cursor-pointer"
+              >
+                Rellenar Administrador
+              </button>
+            </div>
+          </div>
+
+          <!-- Alerta de validación -->
+          <div id="login-validation-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-800 px-4 py-2.5 text-xs font-bold"></div>
+
+          <!-- Formulario de acceso -->
+          <form id="login-form" onsubmit="handleLoginSubmit(event)" class="space-y-4" novalidate>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="login-email" class="block text-xs font-bold text-tinta mb-1">Correo o usuario</label>
+                <input
+                  id="login-email"
+                  type="text"
+                  placeholder="visitante@artesanasmap.mx"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde focus:border-bugambilia focus:ring-2 focus:ring-bugambilia/20 outline-none text-sm text-tinta"
+                />
+              </div>
+              <div>
+                <label for="login-password" class="block text-xs font-bold text-tinta mb-1">Contraseña</label>
+                <input
+                  id="login-password"
+                  type="password"
+                  placeholder="••••••••"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde focus:border-bugambilia focus:ring-2 focus:ring-bugambilia/20 outline-none text-sm text-tinta"
+                />
+              </div>
+            </div>
+
+            <!-- Campo de clave administrativa (visible al elegir Administrador) -->
+            <div id="admin-access-key-wrap" class="hidden rounded-2xl bg-oroClaro border border-oro/40 p-3.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="login-admin-key" class="text-xs font-extrabold text-tinta">Clave de acceso administrativo</label>
+                <span class="text-[11px] font-bold text-maya bg-mayaClaro px-2 py-0.5 rounded-full">Clave demo: MAPB-2026</span>
+              </div>
+              <input
+                id="login-admin-key"
+                type="text"
+                placeholder="MAPB-2026"
+                class="w-full px-3.5 py-2 rounded-xl bg-white border border-oro/50 focus:border-maya focus:ring-2 focus:ring-maya/20 outline-none text-sm font-semibold text-tinta"
+              />
+            </div>
+
+            <button
+              type="submit"
+              id="login-submit-btn"
+              class="w-full py-3 px-6 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-sm font-extrabold shadow-md transition cursor-pointer"
+            >
+              Ingresar como Usuario / Artesana
+            </button>
+          </form>
+        </div>
+
+      </div>
     </div>
 
-    <!-- Modal de detalle completo del taller y ruta -->
-    <div id="workshopDetailModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalWorkshopName">
-        <div class="bg-white border border-gray-200 rounded-lg shadow-2xl max-w-md w-full overflow-hidden">
-            <div id="modalHeaderBar" class="px-4 py-3.5 bg-red-800 text-white flex items-start justify-between gap-2">
+    <div class="guarda-artesanal w-full shrink-0"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. APLICACIÓN PRINCIPAL (BARRA LATERAL + CONTENIDO)                   -->
+  <!-- ===================================================================== -->
+  <div class="flex-1 flex flex-col md:flex-row min-w-0">
+
+    <!-- Fondo oscuro móvil -->
+    <div id="mobile-drawer-backdrop" onclick="toggleMobileDrawer(false)" class="fixed inset-0 bg-black/50 z-30 hidden md:hidden backdrop-blur-xs"></div>
+
+    <!-- BARRA LATERAL CAFÉ OSCURO -->
+    <aside id="main-sidebar" class="fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-cafe text-white flex flex-col justify-between shrink-0 transform -translate-x-full md:translate-x-0 transition-transform duration-300 shadow-2xl">
+      <div>
+        <div class="guarda-artesanal w-full"></div>
+
+        <!-- Logo artesanal MAPB -->
+        <div class="relative p-5 border-b border-white/10">
+          <div class="flex flex-col items-center gap-2">
+            <div class="w-20 h-20 rounded-full bg-pergamino p-1.5 shadow-lg ring-2 ring-oro/80 flex items-center justify-center">
+              <svg viewBox="0 0 120 120" class="w-full h-full" aria-hidden="true">
+                <circle cx="60" cy="60" r="54" fill="#fbf8f2" stroke="#8e1948" stroke-width="3" stroke-dasharray="6 3"/>
+                <circle cx="60" cy="14" r="6" fill="#be123c"/><circle cx="60" cy="14" r="2.2" fill="#facc15"/>
+                <circle cx="92" cy="26" r="5.5" fill="#145369"/><circle cx="92" cy="26" r="2" fill="#facc15"/>
+                <circle cx="105" cy="58" r="6" fill="#8e1948"/><circle cx="105" cy="58" r="2.2" fill="#facc15"/>
+                <circle cx="28" cy="26" r="5.5" fill="#15803d"/><circle cx="28" cy="26" r="2" fill="#facc15"/>
+                <circle cx="15" cy="58" r="6" fill="#145369"/><circle cx="15" cy="58" r="2.2" fill="#ffffff"/>
+                <circle cx="48" cy="50" r="9" fill="#92400e"/>
+                <path d="M35 78 C35 64, 61 64, 61 78 Z" fill="#ffffff" stroke="#be123c" stroke-width="2"/>
+                <circle cx="73" cy="53" r="8" fill="#78350f"/>
+                <path d="M61 78 C61 66, 85 66, 85 78 Z" fill="#ffffff" stroke="#8e1948" stroke-width="2"/>
+                <rect x="24" y="81" width="72" height="20" rx="10" fill="#8e1948"/>
+                <text x="60" y="95" text-anchor="middle" fill="#ffffff" font-weight="800" font-size="13" letter-spacing="1">MAPB</text>
+              </svg>
+            </div>
+            <div class="text-center">
+              <p class="editorial-title text-2xl font-bold leading-none text-white">Artesanas<span class="text-amber-300">Map</span></p>
+              <p class="text-[11px] text-amber-100/80 mt-1">Campeche y Yucatán</p>
+            </div>
+            <button onclick="toggleMobileDrawer(false)" class="md:hidden absolute top-2 right-2 p-2 text-white/80 hover:text-white rounded-lg cursor-pointer" aria-label="Cerrar menú">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- Menú dinámico por modo -->
+        <div class="p-3">
+          <p id="sidebar-mode-heading" class="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+            Modo Usuario
+          </p>
+          <nav id="sidebar-nav-list" class="space-y-1.5" aria-label="Menú principal"></nav>
+        </div>
+      </div>
+
+      <!-- Sesión actual -->
+      <div class="p-4 border-t border-white/10 bg-cafeOscuro/80">
+        <div class="rounded-xl bg-white/5 p-3 border border-oro/25 flex items-center gap-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-4 ring-emerald-500/25 shrink-0"></span>
+          <div class="min-w-0">
+            <p id="session-user-name" class="text-xs font-bold text-white truncate">Visitante</p>
+            <p id="session-user-role" class="text-[11px] text-amber-200/75 truncate">Usuarios / Artesanas</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- COLUMNA DERECHA -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- BARRA SUPERIOR (sin selector rápido de modo) -->
+      <header class="sticky top-0 z-20 bg-pergamino/95 backdrop-blur-md border-b border-borde px-4 sm:px-8 py-3">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button onclick="toggleMobileDrawer(true)" class="md:hidden p-2 rounded-xl bg-white border border-borde text-cafe hover:bg-amber-50 cursor-pointer" aria-label="Abrir menú">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-bugambilia shrink-0"></span>
+              <span id="topbar-current-section" class="text-sm font-extrabold text-tinta truncate">Catálogo</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <!-- Botón Carrito (en Modo Usuario) -->
+            <button id="topbar-cart-button" onclick="openCartDrawer()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white hover:bg-amber-50 border border-borde text-tinta text-xs font-extrabold shadow-2xs transition cursor-pointer">
+              <svg class="w-4 h-4 text-bugambilia" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+              <span>Carrito</span>
+              <span id="topbar-cart-badge" class="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-bugambilia text-white text-[11px] font-extrabold">0</span>
+            </button>
+
+            <!-- Botón Cerrar sesión -->
+            <button onclick="logoutSession()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-cafe hover:bg-cafeOscuro text-white text-xs font-bold shadow-2xs transition cursor-pointer">
+              <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ÁREA PRINCIPAL DE SECCIONES -->
+      <main class="flex-1 px-4 sm:px-8 py-6 max-w-7xl w-full mx-auto">
+
+        <!-- =============================================================== -->
+        <!-- MODO USUARIO: 1. CATÁLOGO                                       -->
+        <!-- =============================================================== -->
+        <section id="view-user-catalogo" class="app-view panel-enter space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h1 class="text-3xl sm:text-4xl font-bold text-tinta">Catálogo de productos</h1>
+              <p class="text-sm text-stone-600 mt-0.5">Piezas textiles auténticas elaboradas por bordadoras de Campeche y Yucatán</p>
+            </div>
+            <button onclick="openCartDrawer()" class="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-xl bg-maya hover:bg-sky-900 text-white text-xs sm:text-sm font-bold shadow-2xs transition cursor-pointer">
+              <span>Abrir carrito (<span id="catalog-cart-count-text">0</span>)</span>
+            </button>
+          </div>
+
+          <!-- Buscador y filtros por categoría -->
+          <div class="bg-white rounded-2xl p-4 border border-borde shadow-2xs flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <input id="catalog-search" type="text" oninput="renderCatalogGrid()" placeholder="Buscar pieza o bordadora..." class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-pergamino border border-borde focus:border-bugambilia focus:ring-2 focus:ring-bugambilia/20 outline-none text-sm" />
+              <svg class="w-4 h-4 text-stone-400 absolute right-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-category="Todos" onclick="selectCatalogCategory('Todos')" class="category-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-bugambilia text-white transition cursor-pointer">Todos</button>
+              <button data-category="Huipiles" onclick="selectCatalogCategory('Huipiles')" class="category-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-pergamino text-tinta hover:bg-amber-100/70 transition cursor-pointer">Huipiles</button>
+              <button data-category="Blusas" onclick="selectCatalogCategory('Blusas')" class="category-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-pergamino text-tinta hover:bg-amber-100/70 transition cursor-pointer">Blusas</button>
+              <button data-category="Bolsas" onclick="selectCatalogCategory('Bolsas')" class="category-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-pergamino text-tinta hover:bg-amber-100/70 transition cursor-pointer">Bolsas</button>
+            </div>
+          </div>
+
+          <div id="catalog-products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODO USUARIO: 2. MAPA INTERACTIVO                               -->
+        <!-- =============================================================== -->
+        <section id="view-user-mapa" class="app-view hidden panel-enter space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+            <div>
+              <h1 class="text-3xl sm:text-4xl font-bold text-tinta">Mapa de bordadoras</h1>
+              <p class="text-sm text-stone-600 mt-0.5">Explora comunidades de Campeche y Yucatán, filtra por estado y consulta cada bordadora</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Filtro por estado -->
+              <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-borde shadow-2xs">
+                <button data-state-filter="Todos" onclick="setMapStateFilter('Todos')" class="map-state-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-bugambilia text-white transition cursor-pointer">Todos</button>
+                <button data-state-filter="Campeche" onclick="setMapStateFilter('Campeche')" class="map-state-btn px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 hover:bg-pergamino transition cursor-pointer">Campeche</button>
+                <button data-state-filter="Yucatán" onclick="setMapStateFilter('Yucatán')" class="map-state-btn px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 hover:bg-pergamino transition cursor-pointer">Yucatán</button>
+              </div>
+
+              <!-- Controles Acercar / Alejar / Centrar -->
+              <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-borde shadow-2xs">
+                <button onclick="zoomMap(0.15)" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-tinta hover:bg-pergamino transition cursor-pointer" title="Acercar">+</button>
+                <button onclick="zoomMap(-0.15)" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-tinta hover:bg-pergamino transition cursor-pointer" title="Alejar">−</button>
+                <button onclick="resetMapView()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-maya hover:bg-mayaClaro/60 transition cursor-pointer">Centrar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative rounded-3xl overflow-hidden border border-borde shadow-md bg-[#bfe9e5] min-h-[470px] sm:min-h-[520px] flex flex-col justify-between">
+            <svg id="peninsula-map-svg" viewBox="0 0 800 500" class="w-full h-[470px] sm:h-[520px] select-none transition-transform duration-200">
+              <defs>
+                <pattern id="mapWaterGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                  <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#93d5cf" stroke-width="0.7" opacity="0.55"/>
+                </pattern>
+              </defs>
+              <g id="map-zoom-layer" style="transform-origin: 400px 250px; transition: transform 0.2s ease;">
+                <rect x="-150" y="-150" width="1100" height="800" fill="#bfe9e5"/>
+                <rect x="-150" y="-150" width="1100" height="800" fill="url(#mapWaterGrid)"/>
+
+                <!-- Silueta estilizada de Yucatán -->
+                <path d="M360 35 C455 25, 585 45, 675 95 C695 145, 685 215, 645 270 L425 270 C395 210, 365 125, 360 35 Z" fill="#c7eed2" stroke="#629e7d" stroke-width="2.5"/>
+                <!-- Silueta estilizada de Campeche -->
+                <path d="M165 255 C235 235, 345 235, 425 270 L445 455 L180 455 C160 395, 145 315, 165 255 Z" fill="#bce6cc" stroke="#599674" stroke-width="2.5"/>
+
+                <!-- Línea divisoria estatal -->
+                <path d="M385 268 L655 268" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 5"/>
+
+                <!-- Etiquetas estatales y golfo -->
+                <text x="528" y="128" fill="#1b382c" font-size="24" font-weight="800" letter-spacing="1">Yucatán</text>
+                <text x="220" y="395" fill="#1b382c" font-size="24" font-weight="800" letter-spacing="1">Campeche</text>
+                <text x="75" y="160" fill="#145369" font-size="13" font-weight="700" opacity="0.8">Golfo de México</text>
+
+                <!-- Marcadores de bordadoras -->
+                <g id="map-pins-container"></g>
+              </g>
+            </svg>
+
+            <!-- Tarjeta flotante de bordadora -->
+            <div id="map-floating-card" class="sm:absolute bottom-5 right-5 z-20 m-4 sm:m-0 sm:w-80 bg-white rounded-2xl p-4 shadow-xl border border-borde">
+              <button onclick="closeMapFloatingCard()" class="absolute top-3 right-3 text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer" aria-label="Cerrar tarjeta">✕</button>
+              <div class="flex items-center gap-3.5">
+                <div id="floating-card-avatar" class="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-borde bg-pergamino"></div>
+                <div class="min-w-0 flex-1 pr-4">
+                  <h3 id="floating-card-name" class="font-extrabold text-base text-tinta truncate">María Canché</h3>
+                  <p id="floating-card-place" class="text-xs font-bold text-bugambilia mt-0.5 truncate">Calkiní, Campeche</p>
+                  <p id="floating-card-techniques" class="text-[11px] text-stone-500 mt-0.5 truncate">Punto de cruz · Xooc</p>
+                </div>
+              </div>
+              <button id="floating-card-profile-btn" onclick="goToArtisanProfile(1)" class="mt-3.5 w-full py-2.5 px-4 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-xs font-extrabold shadow-2xs transition cursor-pointer">
+                Ver perfil
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODO USUARIO: 3. FICHA DE BORDADORA                             -->
+        <!-- =============================================================== -->
+        <section id="view-user-perfil" class="app-view hidden panel-enter space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+              <button onclick="navigateTo('view-user-mapa')" class="text-bugambilia hover:underline cursor-pointer">Mapa</button>
+              <span class="text-stone-400">&gt;</span>
+              <span class="text-tinta">Ficha de bordadora</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="profile-artisan-selector" class="text-xs font-bold text-stone-600">Bordadora:</label>
+              <select id="profile-artisan-selector" onchange="goToArtisanProfile(Number(this.value))" class="px-3 py-1.5 rounded-xl bg-white border border-borde text-xs font-bold text-tinta outline-none focus:border-bugambilia"></select>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-borde shadow-2xs p-6 sm:p-8">
+            <div class="flex flex-col md:flex-row gap-6 sm:gap-8 items-start">
+              <div id="profile-portrait-container" class="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl overflow-hidden shrink-0 border-2 border-borde shadow-2xs bg-pergamino"></div>
+
+              <div class="flex-1 space-y-4">
                 <div>
-                    <span id="modalCategoryPill" class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/20 mb-1">Categoría</span>
-                    <h3 id="modalWorkshopName" class="text-base font-bold leading-snug">Taller</h3>
-                    <p id="modalMunicipalitySub" class="text-xs text-white/90">Municipio, Yucatán</p>
+                  <h1 id="profile-name" class="text-3xl sm:text-4xl font-bold text-tinta">María Canché</h1>
+                  <p class="inline-flex items-center gap-1.5 text-sm font-bold text-bugambilia mt-1">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
+                    <span id="profile-location">Calkiní, Campeche</span>
+                  </p>
                 </div>
-                <button id="closeWorkshopModalBtn" type="button" class="w-7 h-7 rounded bg-white/15 hover:bg-white/25 text-white text-sm font-bold cursor-pointer">
-                    &times;
-                </button>
-            </div>
-            <div class="p-4 space-y-3 text-xs text-gray-700">
-                <p id="modalWorkshopDesc" class="text-sm text-gray-600 leading-relaxed"></p>
-                <div class="bg-gray-50 border border-gray-200 rounded p-3 space-y-1.5">
-                    <div><strong>Bordadora / Taller:</strong> <span id="modalArtisanDetail"></span></div>
-                    <div><strong>Especialidad:</strong> <span id="modalSpecialtyDetail"></span></div>
-                    <div><strong>Horario:</strong> <span id="modalScheduleDetail"></span></div>
-                    <div><strong>Coordenadas:</strong> <span id="modalCoordsDetail" class="font-mono"></span></div>
-                </div>
-                <div class="flex items-center justify-end gap-2 pt-1">
-                    <button id="modalCenterPinBtn" type="button" class="px-3 py-1.5 rounded border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold cursor-pointer">
-                        Ubicar en mapa
-                    </button>
-                    <a id="modalRouteExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded bg-red-800 hover:bg-red-900 text-white font-semibold">
-                        Ver ruta
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
 
-    <script src="app.js"></script>
+                <div>
+                  <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-500">Sobre la artesana</h2>
+                  <p id="profile-bio" class="text-sm text-stone-700 leading-relaxed mt-1"></p>
+                </div>
+
+                <div>
+                  <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-500 mb-2">Técnicas</h2>
+                  <div id="profile-techniques" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <div class="flex flex-wrap gap-3 pt-2">
+                  <button onclick="contactCurrentArtisanWhatsApp()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-2xs transition cursor-pointer">
+                    <span>Contactar por WhatsApp</span>
+                  </button>
+                  <button onclick="focusCurrentArtisanInMap()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-sm font-bold shadow-2xs transition cursor-pointer">
+                    <span>Ver ubicación</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-borde">
+              <h2 class="editorial-title text-2xl font-bold text-tinta mb-4">Galería de productos</h2>
+              <div id="profile-gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODO USUARIO: 4. TÉCNICAS                                       -->
+        <!-- =============================================================== -->
+        <section id="view-user-tecnicas" class="app-view hidden panel-enter space-y-6">
+          <div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-tinta">Técnicas y puntadas</h1>
+            <p class="text-sm text-stone-600 mt-0.5">Puntadas tradicionales mayas con descripción y ejemplo en prendas</p>
+          </div>
+
+          <div id="techniques-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODO ADMINISTRADOR: 1. PANEL                                    -->
+        <!-- =============================================================== -->
+        <section id="view-admin-panel" class="app-view hidden panel-enter space-y-6">
+          <div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-tinta">Panel</h1>
+            <p class="text-sm text-stone-600 mt-0.5">Resumen de bordadoras, productos, técnicas y actividad reciente</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div onclick="navigateTo('view-admin-bordadoras')" class="cursor-pointer bg-[#dce9f5] hover:bg-[#cde0f0] transition rounded-2xl p-6 text-center border border-sky-200/80 shadow-2xs">
+              <p class="text-sm font-bold text-sky-950">Bordadoras</p>
+              <p id="kpi-bordadoras" class="text-4xl font-extrabold text-tinta mt-1">24</p>
+            </div>
+
+            <div onclick="navigateTo('view-admin-administracion')" class="cursor-pointer bg-[#f9e2d6] hover:bg-[#f4d2c1] transition rounded-2xl p-6 text-center border border-orange-200/80 shadow-2xs">
+              <p class="text-sm font-bold text-orange-950">Productos</p>
+              <p id="kpi-productos" class="text-4xl font-extrabold text-tinta mt-1">86</p>
+            </div>
+
+            <div class="bg-[#ece3f7] rounded-2xl p-6 text-center border border-purple-200/80 shadow-2xs">
+              <p class="text-sm font-bold text-purple-950">Técnicas</p>
+              <p id="kpi-tecnicas" class="text-4xl font-extrabold text-tinta mt-1">7</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-borde shadow-2xs overflow-hidden">
+            <div class="px-6 py-4 border-b border-borde flex items-center justify-between">
+              <h2 class="editorial-title text-2xl font-bold text-tinta">Actividad reciente</h2>
+              <span class="text-xs font-medium text-stone-500">Registro de sesión</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-pergamino text-tinta text-xs uppercase tracking-wider border-b border-borde">
+                    <th class="py-3 px-6 font-bold w-32">Fecha</th>
+                    <th class="py-3 px-6 font-bold">Actividad</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-activity-tbody" class="divide-y divide-borde/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODO ADMINISTRADOR: 2. BORDADORAS                               -->
+        <!-- =============================================================== -->
+        <section id="view-admin-bordadoras" class="app-view hidden panel-enter space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-3xl sm:text-4xl font-bold text-tinta">Bordadoras</h1>
+              <p class="text-sm text-stone-600 mt-0.5">Gestión de perfiles de bordadoras de Campeche y Yucatán</p>
+            </div>
+            <button onclick="openArtisanModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-sm font-bold shadow-2xs transition cursor-pointer">
+              <span>+ Registrar bordadora</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-borde shadow-2xs">
+            <div class="relative">
+              <input id="admin-artisans-search" type="text" oninput="renderAdminArtisans()" placeholder="Buscar por nombre o municipio..." class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-pergamino border border-borde focus:border-bugambilia outline-none text-sm" />
+              <svg class="w-4 h-4 text-stone-400 absolute right-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-borde shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-pergamino text-tinta text-xs uppercase tracking-wider border-b border-borde">
+                    <th class="py-3.5 px-5 font-bold">Fotografía</th>
+                    <th class="py-3.5 px-5 font-bold">Nombre</th>
+                    <th class="py-3.5 px-5 font-bold">Municipio</th>
+                    <th class="py-3.5 px-5 font-bold">Estado</th>
+                    <th class="py-3.5 px-5 font-bold text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-artisans-tbody" class="divide-y divide-borde/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODO ADMINISTRADOR: 3. USUARIOS                                 -->
+        <!-- =============================================================== -->
+        <section id="view-admin-usuarios" class="app-view hidden panel-enter space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-3xl sm:text-4xl font-bold text-tinta">Usuarios</h1>
+              <p class="text-sm text-stone-600 mt-0.5">Administración de cuentas, roles y estado del sistema</p>
+            </div>
+            <button onclick="openModal('modal-new-user')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-sm font-bold shadow-2xs transition cursor-pointer">
+              <span>+ Registrar usuario</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-borde shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-pergamino text-tinta text-xs uppercase tracking-wider border-b border-borde">
+                    <th class="py-3.5 px-5 font-bold">Nombre</th>
+                    <th class="py-3.5 px-5 font-bold">Correo</th>
+                    <th class="py-3.5 px-5 font-bold">Rol</th>
+                    <th class="py-3.5 px-5 font-bold">Estado</th>
+                    <th class="py-3.5 px-5 font-bold text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody" class="divide-y divide-borde/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODO ADMINISTRADOR: 4. ADMINISTRACIÓN                           -->
+        <!-- =============================================================== -->
+        <section id="view-admin-administracion" class="app-view hidden panel-enter space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-3xl sm:text-4xl font-bold text-tinta">Administración</h1>
+              <p class="text-sm text-stone-600 mt-0.5">Gestión de productos del catálogo: agregar, editar y eliminar</p>
+            </div>
+            <button onclick="openProductModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-sm font-bold shadow-2xs transition cursor-pointer">
+              <span>+ Agregar producto</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-borde shadow-2xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-pergamino text-tinta text-xs uppercase tracking-wider border-b border-borde">
+                    <th class="py-3.5 px-5 font-bold">Imagen</th>
+                    <th class="py-3.5 px-5 font-bold">Producto</th>
+                    <th class="py-3.5 px-5 font-bold">Precio</th>
+                    <th class="py-3.5 px-5 font-bold">Estado</th>
+                    <th class="py-3.5 px-5 font-bold text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-products-tbody" class="divide-y divide-borde/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALES INTERACTIVOS                                                  -->
+  <!-- ===================================================================== -->
+
+  <!-- Modal Carrito -->
+  <div id="modal-cart-drawer" class="fixed inset-0 z-50 hidden items-center justify-end bg-black/50 backdrop-blur-xs">
+    <div class="bg-white h-full w-full max-w-md flex flex-col justify-between shadow-2xl border-l border-borde">
+      <div class="p-5 border-b border-borde bg-pergamino flex items-center justify-between">
+        <div>
+          <h3 class="editorial-title text-2xl font-bold text-tinta">Carrito de compras</h3>
+          <p class="text-xs text-stone-500">Modifica cantidades o simula tu compra</p>
+        </div>
+        <button onclick="closeModal('modal-cart-drawer')" class="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-amber-100/60 cursor-pointer">✕</button>
+      </div>
+
+      <div id="cart-list-container" class="flex-1 overflow-y-auto p-5 space-y-3.5"></div>
+
+      <div class="p-5 border-t border-borde bg-pergamino space-y-3.5">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-stone-600">Total</span>
+          <span id="cart-total-amount" class="text-xl font-extrabold text-bugambilia">$0 MXN</span>
+        </div>
+        <div class="flex gap-2.5">
+          <button onclick="clearCart()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-borde text-xs font-bold text-stone-700 transition cursor-pointer">
+            Vaciar
+          </button>
+          <button onclick="checkoutCartDemo()" class="flex-1 py-2.5 px-5 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-sm font-extrabold shadow-2xs transition cursor-pointer">
+            Simular compra
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detalle Producto -->
+  <div id="modal-product-preview" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-borde">
+      <div id="preview-product-svg" class="h-56 bg-pergamino flex items-center justify-center p-4"></div>
+      <div class="p-6 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span id="preview-product-cat" class="inline-block text-[11px] font-extrabold uppercase tracking-wider text-bugambilia bg-rose-50 px-2.5 py-0.5 rounded-full"></span>
+            <h3 id="preview-product-name" class="editorial-title text-3xl font-bold text-tinta mt-1"></h3>
+            <p id="preview-product-artisan" class="text-xs font-semibold text-stone-500 mt-0.5"></p>
+          </div>
+          <p id="preview-product-price" class="text-xl font-extrabold text-bugambilia whitespace-nowrap"></p>
+        </div>
+        <p id="preview-product-desc" class="text-sm text-stone-600 leading-relaxed"></p>
+        <div class="pt-3 border-t border-borde flex items-center justify-between gap-2">
+          <button id="preview-artisan-link" class="text-xs font-bold text-maya hover:underline cursor-pointer">Ver ficha de bordadora</button>
+          <div class="flex gap-2">
+            <button onclick="closeModal('modal-product-preview')" class="px-4 py-2 rounded-xl border border-borde text-xs font-bold text-stone-600 hover:bg-pergamino cursor-pointer">Cerrar</button>
+            <button id="preview-add-cart-btn" class="px-5 py-2 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-xs font-bold cursor-pointer">Agregar al carrito</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Registrar / Editar Bordadora -->
+  <div id="modal-artisan-editor" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-borde space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="artisan-editor-title" class="editorial-title text-2xl font-bold text-tinta">Registrar bordadora</h3>
+        <button onclick="closeModal('modal-artisan-editor')" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="saveArtisanForm(event)" class="space-y-3.5">
+        <input type="hidden" id="artisan-form-id" />
+        <div>
+          <label class="block text-xs font-bold text-tinta mb-1">Nombre completo</label>
+          <input id="artisan-form-name" required type="text" placeholder="Ej. Elena Caamal" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Municipio</label>
+            <input id="artisan-form-municipality" required type="text" placeholder="Ej. Calkiní" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Estado</label>
+            <select id="artisan-form-state" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia">
+              <option value="Campeche">Campeche</option>
+              <option value="Yucatán">Yucatán</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-tinta mb-1">Técnicas (separadas por coma)</label>
+          <input id="artisan-form-techs" type="text" value="Punto de cruz, Xooc" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-tinta mb-1">Sobre la artesana</label>
+          <textarea id="artisan-form-bio" rows="2" placeholder="Historia y especialidad..." class="w-full px-3.5 py-2 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-artisan-editor')" class="px-4 py-2 rounded-xl border border-borde text-xs font-bold text-stone-600 hover:bg-pergamino cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-xs font-bold cursor-pointer">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Nuevo Usuario -->
+  <div id="modal-new-user" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-borde space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="editorial-title text-2xl font-bold text-tinta">Registrar usuario</h3>
+        <button onclick="closeModal('modal-new-user')" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="saveNewUserForm(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-tinta mb-1">Nombre</label>
+          <input id="user-form-name" required type="text" placeholder="Ej. Sofía Pech" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-tinta mb-1">Correo electrónico</label>
+          <input id="user-form-email" required type="email" placeholder="sofia@correo.com" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Rol</label>
+            <select id="user-form-role" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia">
+              <option value="Administrador">Administrador</option>
+              <option value="Bordadora">Bordadora</option>
+              <option value="Visitante">Visitante</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Estado</label>
+            <select id="user-form-status" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia">
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-new-user')" class="px-4 py-2 rounded-xl border border-borde text-xs font-bold text-stone-600 hover:bg-pergamino cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-xs font-bold cursor-pointer">Registrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Agregar / Editar Producto -->
+  <div id="modal-product-editor" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-borde space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="product-editor-title" class="editorial-title text-2xl font-bold text-tinta">Agregar producto</h3>
+        <button onclick="closeModal('modal-product-editor')" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="saveProductForm(event)" class="space-y-3.5">
+        <input type="hidden" id="product-form-id" />
+        <div>
+          <label class="block text-xs font-bold text-tinta mb-1">Producto</label>
+          <input id="product-form-name" required type="text" placeholder="Ej. Huipil bordado" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Categoría</label>
+            <select id="product-form-cat" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia">
+              <option value="Huipiles">Huipiles</option>
+              <option value="Blusas">Blusas</option>
+              <option value="Bolsas">Bolsas</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Precio (MXN)</label>
+            <input id="product-form-price" required type="number" min="50" step="10" placeholder="950" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Bordadora</label>
+            <select id="product-form-artisan" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-tinta mb-1">Estado</label>
+            <select id="product-form-status" class="w-full px-3.5 py-2.5 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia">
+              <option value="Activo">Activo</option>
+              <option value="Agotado">Agotado</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-tinta mb-1">Descripción</label>
+          <textarea id="product-form-desc" rows="2" placeholder="Detalles del bordado y material..." class="w-full px-3.5 py-2 rounded-xl bg-pergamino border border-borde text-sm outline-none focus:border-bugambilia"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-product-editor')" class="px-4 py-2 rounded-xl border border-borde text-xs font-bold text-stone-600 hover:bg-pergamino cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-xs font-bold cursor-pointer">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Contenedor Toast -->
+  <div id="toast-box" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // GRÁFICOS SVG ARTESANALES EMBEBIDOS
+    // =========================================================================
+    function renderArtisanPortraitSVG(variant = 1) {
+      const schemes = [
+        { bg: '#fde68a', skin: '#9a5b32', hair: '#1c1917', c1: '#be123c', c2: '#145369' },
+        { bg: '#fbcfe8', skin: '#8d522c', hair: '#292524', c1: '#8e1948', c2: '#b87a14' },
+        { bg: '#cffafe', skin: '#a4643b', hair: '#1c1917', c1: '#145369', c2: '#db2777' },
+        { bg: '#e9d5ff', skin: '#854d27', hair: '#18181b', c1: '#dc2626', c2: '#b87a14' }
+      ];
+      const s = schemes[(variant - 1) % schemes.length];
+      return `
+        <svg viewBox="0 0 120 120" class="w-full h-full object-cover" aria-hidden="true">
+          <rect width="120" height="120" fill="${s.bg}"/>
+          <circle cx="60" cy="48" r="24" fill="${s.hair}"/>
+          <circle cx="80" cy="36" r="8" fill="${s.c1}"/><circle cx="80" cy="36" r="3" fill="#facc15"/>
+          <rect x="52" y="64" width="16" height="16" rx="6" fill="${s.skin}"/>
+          <ellipse cx="60" cy="50" rx="17" ry="20" fill="${s.skin}"/>
+          <circle cx="53" cy="48" r="2" fill="#1c1917"/><circle cx="67" cy="48" r="2" fill="#1c1917"/>
+          <path d="M54 57 Q60 62 66 57" stroke="#451a03" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <path d="M22 120 C22 86, 98 86, 98 120 Z" fill="#ffffff"/>
+          <rect x="42" y="78" width="36" height="22" rx="4" fill="#ffffff" stroke="${s.c1}" stroke-width="3"/>
+          <circle cx="46" cy="86" r="4" fill="${s.c1}"/><circle cx="60" cy="94" r="4.5" fill="${s.c2}"/><circle cx="74" cy="86" r="4" fill="${s.c1}"/>
+          <circle cx="38" cy="105" r="4" fill="${s.c2}"/><circle cx="82" cy="105" r="4" fill="${s.c1}"/>
+        </svg>
+      `;
+    }
+
+    function renderProductArtworkSVG(category = 'Huipiles', variant = 1) {
+      if (category === 'Bolsas') {
+        return `
+          <svg viewBox="0 0 200 175" class="w-full h-full" aria-hidden="true">
+            <rect width="200" height="175" fill="#f8f3eb"/>
+            <path d="M72 60 C72 24, 128 24, 128 60" fill="none" stroke="#292524" stroke-width="7" stroke-linecap="round"/>
+            <rect x="48" y="56" width="104" height="94" rx="14" fill="#1f1918" stroke="#3d231a" stroke-width="2"/>
+            <g transform="translate(100, 103)">
+              <circle cx="0" cy="0" r="17" fill="#145369"/><circle cx="0" cy="0" r="10" fill="#facc15"/><circle cx="0" cy="0" r="4.5" fill="#8e1948"/>
+              <circle cx="-27" cy="-13" r="11" fill="#be123c"/><circle cx="27" cy="-13" r="11" fill="#ec4899"/>
+              <circle cx="-23" cy="19" r="10" fill="#b87a14"/><circle cx="23" cy="19" r="10" fill="#22d3ee"/>
+            </g>
+          </svg>
+        `;
+      }
+      if (category === 'Blusas') {
+        return `
+          <svg viewBox="0 0 200 175" class="w-full h-full" aria-hidden="true">
+            <rect width="200" height="175" fill="#f6efe6"/>
+            <path d="M55 32 L145 32 L172 66 L150 84 L140 72 L140 150 L60 150 L60 72 L50 84 L28 66 Z" fill="#ffffff" stroke="#e5ddd0" stroke-width="2"/>
+            <path d="M74 32 Q100 54 126 32" fill="none" stroke="#8e1948" stroke-width="6"/>
+            <circle cx="78" cy="62" r="10" fill="#145369"/><circle cx="100" cy="70" r="12" fill="#be123c"/><circle cx="122" cy="62" r="10" fill="#b87a14"/>
+            <circle cx="88" cy="86" r="8" fill="#ec4899"/><circle cx="112" cy="86" r="8" fill="#145369"/>
+            <line x1="60" y1="138" x2="140" y2="138" stroke="#8e1948" stroke-width="4" stroke-dasharray="6 4"/>
+          </svg>
+        `;
+      }
+      const accent = variant % 2 === 0 ? '#145369' : '#8e1948';
+      return `
+        <svg viewBox="0 0 200 175" class="w-full h-full" aria-hidden="true">
+          <rect width="200" height="175" fill="#f7f1e8"/>
+          <path d="M46 26 L154 26 L166 152 L34 152 Z" fill="#ffffff" stroke="#e2d8c8" stroke-width="2"/>
+          <rect x="74" y="26" width="52" height="30" fill="#fbf8f2" stroke="${accent}" stroke-width="4"/>
+          <circle cx="66" cy="70" r="10" fill="#b87a14"/><circle cx="88" cy="76" r="11" fill="${accent}"/><circle cx="112" cy="76" r="11" fill="#ec4899"/><circle cx="134" cy="70" r="10" fill="#145369"/>
+          <circle cx="77" cy="96" r="9" fill="#be123c"/><circle cx="100" cy="100" r="10" fill="#b87a14"/><circle cx="123" cy="96" r="9" fill="#8e1948"/>
+          <rect x="36" y="134" width="128" height="10" fill="${accent}" opacity="0.92"/>
+          <line x1="36" y1="129" x2="164" y2="129" stroke="#b87a14" stroke-width="3" stroke-dasharray="5 3"/>
+        </svg>
+      `;
+    }
+
+    function renderTechniqueSVG(id) {
+      if (id === 'punto-cruz') {
+        return `
+          <svg viewBox="0 0 240 128" class="w-full h-full" aria-hidden="true">
+            <rect width="240" height="128" fill="#f9f4ec"/>
+            <g stroke="#e5dec9" stroke-width="1">
+              <line x1="0" y1="25" x2="240" y2="25"/><line x1="0" y1="50" x2="240" y2="50"/><line x1="0" y1="75" x2="240" y2="75"/><line x1="0" y1="100" x2="240" y2="100"/>
+              <line x1="60" y1="0" x2="60" y2="128"/><line x1="120" y1="0" x2="120" y2="128"/><line x1="180" y1="0" x2="180" y2="128"/>
+            </g>
+            <g transform="translate(120,64)">
+              <circle cx="0" cy="-22" r="13" fill="#dc2626"/><circle cx="22" cy="0" r="13" fill="#145369"/><circle cx="0" cy="22" r="13" fill="#dc2626"/><circle cx="-22" cy="0" r="13" fill="#145369"/>
+              <circle cx="0" cy="0" r="10" fill="#facc15"/>
+              <path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="#8e1948" stroke-width="2.5"/>
+            </g>
+          </svg>
+        `;
+      }
+      if (id === 'xooc') {
+        return `
+          <svg viewBox="0 0 240 128" class="w-full h-full" aria-hidden="true">
+            <rect width="240" height="128" fill="#f8f2ea"/>
+            <g transform="translate(120,64)">
+              <polygon points="0,-40 17,-17 40,0 17,17 0,40 -17,17 -40,0 -17,-17" fill="#8e1948" stroke="#145369" stroke-width="2.5"/>
+              <polygon points="0,-22 9,-9 22,0 9,9 0,22 -9,9 -22,0 -9,-9" fill="#facc15"/>
+              <circle cx="0" cy="0" r="5.5" fill="#145369"/>
+            </g>
+          </svg>
+        `;
+      }
+      if (id === 'tadzib') {
+        return `
+          <svg viewBox="0 0 240 128" class="w-full h-full" aria-hidden="true">
+            <rect width="240" height="128" fill="#faf5ed"/>
+            <path d="M25 102 C70 88, 95 44, 130 34 C165 24, 190 54, 215 39" fill="none" stroke="#145369" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 3"/>
+            <path d="M85 66 C70 46, 45 48, 42 64 C56 74, 72 72, 85 66 Z" fill="#15803d"/>
+            <circle cx="130" cy="34" r="7" fill="#b87a14"/><circle cx="215" cy="39" r="8" fill="#8e1948"/>
+          </svg>
+        `;
+      }
+      return `
+        <svg viewBox="0 0 240 128" class="w-full h-full" aria-hidden="true">
+          <rect width="240" height="128" fill="#f7f1e8"/>
+          <g transform="translate(120,64)">
+            <ellipse cx="0" cy="-21" rx="11" ry="20" fill="#be123c"/>
+            <ellipse cx="20" cy="-6" rx="11" ry="20" transform="rotate(72 20 -6)" fill="#145369"/>
+            <ellipse cx="12" cy="17" rx="11" ry="20" transform="rotate(144 12 17)" fill="#8e1948"/>
+            <ellipse cx="-12" cy="17" rx="11" ry="20" transform="rotate(216 -12 17)" fill="#b87a14"/>
+            <ellipse cx="-20" cy="-6" rx="11" ry="20" transform="rotate(288 -20 -6)" fill="#ec4899"/>
+            <circle cx="0" cy="0" r="9.5" fill="#facc15" stroke="#8e1948" stroke-width="2"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // ESTADO CENTRALIZADO DE LA APLICACIÓN
+    // =========================================================================
+    const state = {
+      loginType: 'usuario', // 'usuario' | 'admin'
+      session: {
+        name: 'Visitante',
+        roleLabel: 'Usuarios / Artesanas'
+      },
+      mode: 'usuario', // 'usuario' | 'admin'
+      activeView: 'view-user-catalogo',
+      catalogCategory: 'Todos',
+      mapStateFilter: 'Todos',
+      mapZoom: 1,
+      selectedArtisanId: 1,
+      cart: [],
+      kpis: {
+        bordadoras: 24,
+        productos: 86,
+        tecnicas: 7
+      },
+      activities: [
+        { fecha: '17 nov', actividad: 'Registro de nueva bordadora' },
+        { fecha: '16 nov', actividad: 'Se actualizó un producto' },
+        { fecha: '15 nov', actividad: 'Se modificó una técnica de bordado' }
+      ],
+      artisans: [
+        {
+          id: 1,
+          nombre: 'María Canché',
+          municipio: 'Calkiní',
+          estado: 'Campeche',
+          activo: true,
+          x: 295,
+          y: 295,
+          avatar: 1,
+          tecnicas: ['Punto de cruz', 'Xooc'],
+          bio: 'Bordadora con más de 15 años de experiencia en Calkiní, Campeche, dedicada a la elaboración de huipiles y blusas tradicionales con hilo de algodón.',
+          whatsapp: '529961001122'
+        },
+        {
+          id: 2,
+          nombre: 'Lucía Chi',
+          municipio: 'Hecelchakán',
+          estado: 'Campeche',
+          activo: true,
+          x: 335,
+          y: 335,
+          avatar: 2,
+          tecnicas: ['Punto relleno', 'Punto de cruz'],
+          bio: 'Maestra bordadora de Hecelchakán, Campeche, especializada en bolsos y prendas con flores multicolores de alto relieve.',
+          whatsapp: '529961003344'
+        },
+        {
+          id: 3,
+          nombre: 'Ana Tuz',
+          municipio: 'Mérida',
+          estado: 'Yucatán',
+          activo: true,
+          x: 465,
+          y: 165,
+          avatar: 3,
+          tecnicas: ['Xooc', "Tadz'ib"],
+          bio: 'Artesana de Mérida, Yucatán, enfocada en el bordado contado Xooc y diseños geométricos mayas tradicionales.',
+          whatsapp: '529991005566'
+        },
+        {
+          id: 4,
+          nombre: 'Rosaura Ek',
+          municipio: 'San Francisco de Campeche',
+          estado: 'Campeche',
+          activo: true,
+          x: 235,
+          y: 345,
+          avatar: 4,
+          tecnicas: ["Tadz'ib", 'Punto relleno'],
+          bio: 'Artesana de Campeche dedicada a blusas de algodón y lino bordadas a mano con motivos botánicos.',
+          whatsapp: '529811007788'
+        },
+        {
+          id: 5,
+          nombre: 'Beatriz Poot',
+          municipio: 'Izamal',
+          estado: 'Yucatán',
+          activo: true,
+          x: 545,
+          y: 185,
+          avatar: 2,
+          tecnicas: ['Punto de cruz', 'Xooc'],
+          bio: 'Bordadora de Izamal, Yucatán, preservando puntadas familiares en huipiles y piezas de tradición regional.',
+          whatsapp: '529881009900'
+        }
+      ],
+      products: [
+        {
+          id: 101,
+          nombre: 'Huipil tradicional',
+          categoria: 'Huipiles',
+          precio: 1200,
+          artesanaId: 1,
+          estado: 'Activo',
+          variant: 1,
+          descripcion: 'Huipil tradicional bordado a mano en punto de cruz y Xooc sobre algodón fino.'
+        },
+        {
+          id: 102,
+          nombre: 'Bolsa bordada',
+          categoria: 'Bolsas',
+          precio: 450,
+          artesanaId: 2,
+          estado: 'Activo',
+          variant: 2,
+          descripcion: 'Bolsa artesanal con bordado floral en punto relleno y asas resistentes.'
+        },
+        {
+          id: 103,
+          nombre: 'Blusa floral',
+          categoria: 'Blusas',
+          precio: 750,
+          artesanaId: 1,
+          estado: 'Activo',
+          variant: 3,
+          descripcion: 'Blusa de algodón blanco con flores bordadas a mano en el escote.'
+        },
+        {
+          id: 104,
+          nombre: 'Huipil Xooc de gala',
+          categoria: 'Huipiles',
+          precio: 1450,
+          artesanaId: 3,
+          estado: 'Activo',
+          variant: 4,
+          descripcion: 'Huipil con bordado contado Xooc y guardas geométricas de Yucatán.'
+        },
+        {
+          id: 105,
+          nombre: "Blusa Tadz'ib",
+          categoria: 'Blusas',
+          precio: 780,
+          artesanaId: 4,
+          estado: 'Activo',
+          variant: 1,
+          descripcion: "Blusa artesanal con motivos botánicos realizados en puntada Tadz'ib."
+        },
+        {
+          id: 106,
+          nombre: 'Bolsa de Izamal',
+          categoria: 'Bolsas',
+          precio: 520,
+          artesanaId: 5,
+          estado: 'Activo',
+          variant: 2,
+          descripcion: 'Bolsa bordada a mano con detalles tradicionales de Izamal.'
+        }
+      ],
+      techniques: [
+        {
+          id: 'punto-cruz',
+          nombre: 'Punto de cruz',
+          descripcion: 'Puntada tradicional para figuras y flores.',
+          ejemplo: 'Cuellos y ruedos de huipiles con flores simétricas en hilo de algodón.'
+        },
+        {
+          id: 'xooc',
+          nombre: 'Xooc',
+          descripcion: 'Técnica maya con relieves y formas.',
+          ejemplo: 'Bordado contado con grecas geométricas y figuras tradicionales de la península.'
+        },
+        {
+          id: 'tadzib',
+          nombre: "Tadz'ib",
+          descripcion: 'Bordado libre con diseños tradicionales.',
+          ejemplo: 'Guías florales y contornos suaves en blusas y prendas de uso diario.'
+        },
+        {
+          id: 'punto-relleno',
+          nombre: 'Punto relleno',
+          descripcion: 'Ideal para dar volumen a los diseños.',
+          ejemplo: 'Pétalos y hojas cubiertos con puntadas densas de gran colorido en bolsas y blusas.'
+        }
+      ],
+      users: [
+        { id: 1, nombre: 'Alexis Martín', correo: 'alexis@correo.com', rol: 'Administrador', estado: 'Activo' },
+        { id: 2, nombre: 'María Canché', correo: 'maria@correo.com', rol: 'Bordadora', estado: 'Activo' },
+        { id: 3, nombre: 'Visitante', correo: 'visitante@correo.com', rol: 'Visitante', estado: 'Activo' }
+      ]
+    };
+
+    const menusByMode = {
+      usuario: [
+        { id: 'view-user-catalogo', label: 'Catálogo', icon: 'catalog' },
+        { id: 'view-user-mapa', label: 'Mapa', icon: 'map' },
+        { id: 'view-user-perfil', label: 'Ficha de bordadora', icon: 'profile' },
+        { id: 'view-user-tecnicas', label: 'Técnicas', icon: 'techniques' }
+      ],
+      admin: [
+        { id: 'view-admin-panel', label: 'Panel', icon: 'panel' },
+        { id: 'view-admin-bordadoras', label: 'Bordadoras', icon: 'artisans' },
+        { id: 'view-admin-usuarios', label: 'Usuarios', icon: 'users' },
+        { id: 'view-admin-administracion', label: 'Administración', icon: 'admin' }
+      ]
+    };
+
+    function getNavIcon(type) {
+      switch (type) {
+        case 'catalog':
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>';
+        case 'map':
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>';
+        case 'profile':
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+        case 'techniques':
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16c2.5-4 5.5-4 8 0s5.5 4 8 0M4 10c2.5-4 5.5-4 8 0s5.5 4 8 0"/></svg>';
+        case 'panel':
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>';
+        case 'artisans':
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>';
+        case 'users':
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>';
+        default:
+          return '<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>';
+      }
+    }
+
+    // =========================================================================
+    // LOGIN DE DOS TIPOS DE INICIO
+    // =========================================================================
+    function setLoginType(type) {
+      state.loginType = type;
+      const btnUser = document.getElementById('login-type-usuario');
+      const btnAdmin = document.getElementById('login-type-admin');
+      const keyWrap = document.getElementById('admin-access-key-wrap');
+      const submitBtn = document.getElementById('login-submit-btn');
+      const emailInput = document.getElementById('login-email');
+      document.getElementById('login-validation-msg').classList.add('hidden');
+
+      if (type === 'usuario') {
+        btnUser.className = 'p-4 rounded-2xl border-2 border-bugambilia bg-rose-50/50 text-left transition cursor-pointer shadow-2xs';
+        btnUser.setAttribute('aria-selected', 'true');
+        btnAdmin.className = 'p-4 rounded-2xl border-2 border-borde bg-pergamino hover:border-maya text-left transition cursor-pointer';
+        btnAdmin.setAttribute('aria-selected', 'false');
+        keyWrap.classList.add('hidden');
+        submitBtn.textContent = 'Ingresar como Usuario / Artesana';
+        emailInput.placeholder = 'visitante@artesanasmap.mx';
+      } else {
+        btnAdmin.className = 'p-4 rounded-2xl border-2 border-maya bg-mayaClaro/55 text-left transition cursor-pointer shadow-2xs';
+        btnAdmin.setAttribute('aria-selected', 'true');
+        btnUser.className = 'p-4 rounded-2xl border-2 border-borde bg-pergamino hover:border-bugambilia text-left transition cursor-pointer';
+        btnUser.setAttribute('aria-selected', 'false');
+        keyWrap.classList.remove('hidden');
+        submitBtn.textContent = 'Ingresar como Administrador';
+        emailInput.placeholder = 'admin@artesanasmap.mx';
+      }
+    }
+
+    function fillDemoCredentials(type) {
+      setLoginType(type);
+      const emailEl = document.getElementById('login-email');
+      const passEl = document.getElementById('login-password');
+      const keyEl = document.getElementById('login-admin-key');
+
+      if (type === 'usuario') {
+        emailEl.value = 'visitante@artesanasmap.mx';
+        passEl.value = 'Bordado123';
+        keyEl.value = '';
+      } else {
+        emailEl.value = 'admin@artesanasmap.mx';
+        passEl.value = 'Admin2026';
+        keyEl.value = 'MAPB-2026';
+      }
+      document.getElementById('login-validation-msg').classList.add('hidden');
+      showToast(`Credenciales de ${type === 'admin' ? 'Administrador' : 'Usuario / Artesana'} rellenadas.`);
+    }
+
+    function showLoginError(message) {
+      const msgBox = document.getElementById('login-validation-msg');
+      msgBox.textContent = message;
+      msgBox.classList.remove('hidden');
+    }
+
+    function handleLoginSubmit(event) {
+      event.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+      const adminKey = document.getElementById('login-admin-key').value.trim();
+
+      if (!email) {
+        showLoginError('Ingresa tu correo electrónico o nombre de usuario.');
+        return;
+      }
+      if (!password || password.length < 4) {
+        showLoginError('Ingresa una contraseña válida (mínimo 4 caracteres).');
+        return;
+      }
+
+      if (state.loginType === 'admin') {
+        if (adminKey !== 'MAPB-2026') {
+          showLoginError('Clave de acceso administrativo incorrecta. Usa MAPB-2026 o haz clic en "Rellenar Administrador".');
+          return;
+        }
+        const rawName = email.split('@')[0].replace(/[._]/g, ' ');
+        state.session = {
+          name: rawName.charAt(0).toUpperCase() + rawName.slice(1),
+          roleLabel: 'Administrador'
+        };
+        launchMode('admin');
+        showToast('Sesión iniciada como Administrador.');
+      } else {
+        const rawName = email.split('@')[0].replace(/[._]/g, ' ');
+        state.session = {
+          name: rawName.charAt(0).toUpperCase() + rawName.slice(1),
+          roleLabel: 'Usuarios / Artesanas'
+        };
+        launchMode('usuario');
+        showToast('Sesión iniciada como Usuario / Artesana.');
+      }
+    }
+
+    function launchMode(mode) {
+      state.mode = mode;
+      document.getElementById('session-user-name').textContent = state.session.name;
+      document.getElementById('session-user-role').textContent = state.session.roleLabel;
+
+      const loginScreen = document.getElementById('login-screen');
+      loginScreen.classList.add('opacity-0', 'pointer-events-none');
+      setTimeout(() => loginScreen.classList.add('hidden'), 260);
+
+      const cartBtn = document.getElementById('topbar-cart-button');
+      const modeHeading = document.getElementById('sidebar-mode-heading');
+
+      if (mode === 'usuario') {
+        modeHeading.textContent = 'Modo Usuario';
+        cartBtn.classList.remove('hidden');
+        renderSidebarNav('usuario');
+        navigateTo('view-user-catalogo');
+      } else {
+        modeHeading.textContent = 'Modo Administrador';
+        cartBtn.classList.add('hidden');
+        renderSidebarNav('admin');
+        navigateTo('view-admin-panel');
+      }
+    }
+
+    function logoutSession() {
+      const loginScreen = document.getElementById('login-screen');
+      loginScreen.classList.remove('hidden', 'pointer-events-none');
+      requestAnimationFrame(() => loginScreen.classList.remove('opacity-0'));
+      showToast('Has cerrado sesión.');
+    }
+
+    // =========================================================================
+    // NAVEGACIÓN DE SECCIONES
+    // =========================================================================
+    function renderSidebarNav(mode) {
+      const container = document.getElementById('sidebar-nav-list');
+      const items = menusByMode[mode] || menusByMode.usuario;
+      container.innerHTML = items.map(item => `
+        <button data-view="${item.id}" onclick="navigateTo('${item.id}')" class="sidebar-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-amber-50/90 hover:bg-white/10 transition cursor-pointer">
+          ${getNavIcon(item.icon)}
+          <span>${item.label}</span>
+        </button>
+      `).join('');
+      highlightActiveLink(state.activeView);
+    }
+
+    function highlightActiveLink(viewId) {
+      document.querySelectorAll('.sidebar-link').forEach(btn => {
+        if (btn.dataset.view === viewId) {
+          btn.className = 'sidebar-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-bugambilia text-white shadow-md transition cursor-pointer';
+        } else {
+          btn.className = 'sidebar-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-amber-50/90 hover:bg-white/10 transition cursor-pointer';
+        }
+      });
+    }
+
+    function navigateTo(viewId) {
+      const isAdminView = viewId.startsWith('view-admin-');
+      if (isAdminView && state.mode !== 'admin') {
+        showToast('Inicia sesión como Administrador para acceder a esta sección.');
+        return;
+      }
+      if (!isAdminView && state.mode !== 'usuario') {
+        showToast('Inicia sesión como Usuario / Artesana para acceder a esta sección.');
+        return;
+      }
+
+      state.activeView = viewId;
+      document.querySelectorAll('.app-view').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(viewId);
+      if (target) target.classList.remove('hidden');
+
+      const allItems = [...menusByMode.usuario, ...menusByMode.admin];
+      const found = allItems.find(i => i.id === viewId);
+      document.getElementById('topbar-current-section').textContent = found ? found.label : 'ArtesanasMap';
+
+      highlightActiveLink(viewId);
+      toggleMobileDrawer(false);
+
+      if (viewId === 'view-user-mapa') {
+        renderMapPins();
+      } else if (viewId === 'view-user-perfil') {
+        renderArtisanProfileView(state.selectedArtisanId);
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleMobileDrawer(show) {
+      const sb = document.getElementById('main-sidebar');
+      const bd = document.getElementById('mobile-drawer-backdrop');
+      if (show) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // MODO USUARIO: 1. CATÁLOGO Y CARRITO
+    // =========================================================================
+    function selectCatalogCategory(category) {
+      state.catalogCategory = category;
+      document.querySelectorAll('.category-filter-btn').forEach(btn => {
+        if (btn.dataset.category === category) {
+          btn.className = 'category-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-bugambilia text-white transition cursor-pointer';
+        } else {
+          btn.className = 'category-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-pergamino text-tinta hover:bg-amber-100/70 transition cursor-pointer';
+        }
+      });
+      renderCatalogGrid();
+    }
+
+    function renderCatalogGrid() {
+      const search = (document.getElementById('catalog-search')?.value || '').toLowerCase().trim();
+      const list = state.products.filter(p => {
+        const artisan = state.artisans.find(a => a.id === p.artesanaId);
+        const catOk = state.catalogCategory === 'Todos' || p.categoria === state.catalogCategory;
+        const searchOk = !search ||
+          p.nombre.toLowerCase().includes(search) ||
+          (artisan && artisan.nombre.toLowerCase().includes(search));
+        return catOk && searchOk;
+      });
+
+      const grid = document.getElementById('catalog-products-grid');
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-10 text-center text-stone-500 border border-borde">No hay productos que coincidan con tu búsqueda.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => {
+        const artisan = state.artisans.find(a => a.id === p.artesanaId) || state.artisans[0];
+        const badge = p.estado === 'Agotado'
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">Agotado</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${p.categoria}</span>`;
+
+        return `
+          <article class="bg-white rounded-2xl border border-borde overflow-hidden shadow-2xs hover:shadow-lg transition flex flex-col">
+            <div onclick="openProductPreview(${p.id})" class="h-48 bg-pergamino relative cursor-pointer overflow-hidden group">
+              <div class="w-full h-full group-hover:scale-105 transition duration-300">
+                ${renderProductArtworkSVG(p.categoria, p.variant)}
+              </div>
+              <div class="absolute top-3 left-3">${badge}</div>
+            </div>
+
+            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+              <div>
+                <h3 class="font-extrabold text-base text-tinta">${p.nombre}</h3>
+                <p class="text-xs text-stone-600 mt-1">
+                  Bordadora: <button onclick="goToArtisanProfile(${artisan.id})" class="font-bold text-tinta hover:text-bugambilia underline cursor-pointer">${artisan.nombre}</button>
+                </p>
+              </div>
+
+              <div class="pt-3 border-t border-borde/60 flex items-center justify-between gap-2">
+                <span class="text-lg font-extrabold text-bugambilia">$${p.precio.toLocaleString('es-MX')} MXN</span>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="openProductPreview(${p.id})" class="px-2.5 py-2 rounded-xl bg-pergamino hover:bg-amber-100/70 text-tinta text-xs font-bold transition cursor-pointer">
+                    Detalle
+                  </button>
+                  <button onclick="addToCart(${p.id})" class="px-3 py-2 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-xs font-bold transition cursor-pointer">
+                    Agregar al carrito
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openProductPreview(productId) {
+      const p = state.products.find(item => item.id === productId);
+      if (!p) return;
+      const artisan = state.artisans.find(a => a.id === p.artesanaId) || state.artisans[0];
+
+      document.getElementById('preview-product-svg').innerHTML = renderProductArtworkSVG(p.categoria, p.variant);
+      document.getElementById('preview-product-cat').textContent = p.categoria;
+      document.getElementById('preview-product-name').textContent = p.nombre;
+      document.getElementById('preview-product-artisan').textContent = `${artisan.nombre} · ${artisan.municipio}, ${artisan.estado}`;
+      document.getElementById('preview-product-price').textContent = `$${p.precio.toLocaleString('es-MX')} MXN`;
+      document.getElementById('preview-product-desc').textContent = p.descripcion;
+
+      document.getElementById('preview-artisan-link').onclick = () => {
+        closeModal('modal-product-preview');
+        goToArtisanProfile(artisan.id);
+      };
+      document.getElementById('preview-add-cart-btn').onclick = () => {
+        addToCart(p.id);
+        closeModal('modal-product-preview');
+      };
+
+      openModal('modal-product-preview');
+    }
+
+    function addToCart(productId) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+      const existing = state.cart.find(c => c.productId === productId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({ productId, qty: 1 });
+      }
+      updateCartUI();
+      showToast(`"${prod.nombre}" agregado al carrito.`);
+    }
+
+    function changeCartQty(productId, delta) {
+      const item = state.cart.find(c => c.productId === productId);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) {
+        state.cart = state.cart.filter(c => c.productId !== productId);
+      }
+      updateCartUI();
+    }
+
+    function clearCart() {
+      state.cart = [];
+      updateCartUI();
+      showToast('Carrito vaciado.');
+    }
+
+    function checkoutCartDemo() {
+      if (state.cart.length === 0) {
+        showToast('Tu carrito está vacío.');
+        return;
+      }
+      const total = state.cart.reduce((sum, item) => {
+        const p = state.products.find(prod => prod.id === item.productId);
+        return sum + (p ? p.precio * item.qty : 0);
+      }, 0);
+      state.cart = [];
+      updateCartUI();
+      closeModal('modal-cart-drawer');
+      recordActivity(`Compra simulada por $${total.toLocaleString('es-MX')} MXN`);
+      showToast(`¡Compra simulada por $${total.toLocaleString('es-MX')} MXN realizada con éxito!`);
+    }
+
+    function updateCartUI() {
+      const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0);
+      const totalMXN = state.cart.reduce((sum, item) => {
+        const p = state.products.find(prod => prod.id === item.productId);
+        return sum + (p ? p.precio * item.qty : 0);
+      }, 0);
+
+      document.getElementById('topbar-cart-badge').textContent = totalQty;
+      document.getElementById('catalog-cart-count-text').textContent = totalQty;
+      document.getElementById('cart-total-amount').textContent = `$${totalMXN.toLocaleString('es-MX')} MXN`;
+
+      const listEl = document.getElementById('cart-list-container');
+      if (state.cart.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-14 text-stone-500 space-y-1">
+            <p class="font-bold text-tinta">Tu carrito está vacío</p>
+            <p class="text-xs">Agrega piezas del catálogo para comenzar.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = state.cart.map(item => {
+        const p = state.products.find(prod => prod.id === item.productId);
+        if (!p) return '';
+        const artisan = state.artisans.find(a => a.id === p.artesanaId) || state.artisans[0];
+        return `
+          <div class="flex gap-3 bg-pergamino p-3.5 rounded-2xl border border-borde items-center">
+            <div class="w-16 h-16 rounded-xl overflow-hidden bg-white border border-borde shrink-0">
+              ${renderProductArtworkSVG(p.categoria, p.variant)}
+            </div>
+            <div class="flex-1 min-w-0">
+              <h4 class="font-bold text-sm text-tinta truncate">${p.nombre}</h4>
+              <p class="text-[11px] text-stone-500 truncate">${artisan.nombre} · $${p.precio.toLocaleString('es-MX')} MXN</p>
+              <div class="mt-2 inline-flex items-center gap-2 bg-white border border-borde rounded-lg px-2 py-0.5">
+                <button onclick="changeCartQty(${p.id}, -1)" class="font-extrabold text-tinta px-1 cursor-pointer">−</button>
+                <span class="text-xs font-extrabold">${item.qty}</span>
+                <button onclick="changeCartQty(${p.id}, 1)" class="font-extrabold text-tinta px-1 cursor-pointer">+</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openCartDrawer() {
+      updateCartUI();
+      openModal('modal-cart-drawer');
+    }
+
+    // =========================================================================
+    // MODO USUARIO: 2. MAPA INTERACTIVO
+    // =========================================================================
+    function setMapStateFilter(region) {
+      state.mapStateFilter = region;
+      document.querySelectorAll('.map-state-btn').forEach(btn => {
+        if (btn.dataset.stateFilter === region) {
+          btn.className = 'map-state-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-bugambilia text-white transition cursor-pointer';
+        } else {
+          btn.className = 'map-state-btn px-3 py-1.5 rounded-lg text-xs font-bold text-stone-700 hover:bg-pergamino transition cursor-pointer';
+        }
+      });
+      renderMapPins();
+    }
+
+    function zoomMap(delta) {
+      state.mapZoom = Math.min(1.6, Math.max(0.8, Number((state.mapZoom + delta).toFixed(2))));
+      document.getElementById('map-zoom-layer').style.transform = `scale(${state.mapZoom})`;
+    }
+
+    function resetMapView() {
+      state.mapZoom = 1;
+      document.getElementById('map-zoom-layer').style.transform = 'scale(1)';
+      setMapStateFilter('Todos');
+    }
+
+    function renderMapPins() {
+      const pinsGroup = document.getElementById('map-pins-container');
+      if (!pinsGroup) return;
+
+      const filtered = state.artisans.filter(a =>
+        a.activo && (state.mapStateFilter === 'Todos' || a.estado === state.mapStateFilter)
+      );
+
+      pinsGroup.innerHTML = filtered.map(a => {
+        const selected = a.id === state.selectedArtisanId;
+        return `
+          <g onclick="selectMapPin(${a.id})" class="cursor-pointer" transform="translate(${a.x}, ${a.y})">
+            <circle r="${selected ? 22 : 16}" fill="#8e1948" opacity="0.22" class="marker-pulse"/>
+            <path d="M0 -34 C-12 -34, -20 -25, -20 -14 C-20 1, 0 16, 0 16 C0 16, 20 1, 20 -14 C20 -25, 12 -34, 0 -34 Z" fill="${selected ? '#6e1136' : '#8e1948'}" stroke="#ffffff" stroke-width="2.5"/>
+            <circle cx="0" cy="-15" r="6" fill="#e5a93c"/>
+            <rect x="-56" y="20" width="112" height="22" rx="11" fill="#ffffff" stroke="#e8e0d2" stroke-width="1.2"/>
+            <text x="0" y="35" text-anchor="middle" fill="#261710" font-size="11" font-weight="700">${a.nombre}</text>
+          </g>
+        `;
+      }).join('');
+
+      const cardTarget = filtered.find(a => a.id === state.selectedArtisanId) || filtered[0];
+      if (cardTarget) {
+        updateFloatingCard(cardTarget);
+      }
+    }
+
+    function selectMapPin(artisanId) {
+      const artisan = state.artisans.find(a => a.id === artisanId);
+      if (!artisan) return;
+      state.selectedArtisanId = artisan.id;
+      document.getElementById('map-floating-card').classList.remove('hidden');
+      updateFloatingCard(artisan);
+      renderMapPins();
+    }
+
+    function updateFloatingCard(artisan) {
+      document.getElementById('floating-card-avatar').innerHTML = renderArtisanPortraitSVG(artisan.avatar);
+      document.getElementById('floating-card-name').textContent = artisan.nombre;
+      document.getElementById('floating-card-place').textContent = `${artisan.municipio}, ${artisan.estado}`;
+      document.getElementById('floating-card-techniques').textContent = artisan.tecnicas.join(' · ');
+      document.getElementById('floating-card-profile-btn').onclick = () => goToArtisanProfile(artisan.id);
+    }
+
+    function closeMapFloatingCard() {
+      document.getElementById('map-floating-card').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // MODO USUARIO: 3. FICHA DE BORDADORA
+    // =========================================================================
+    function populateArtisanSelect() {
+      const sel = document.getElementById('profile-artisan-selector');
+      const activeList = state.artisans.filter(a => a.activo);
+      sel.innerHTML = activeList.map(a => `<option value="${a.id}">${a.nombre} (${a.municipio})</option>`).join('');
+      sel.value = state.selectedArtisanId;
+    }
+
+    function goToArtisanProfile(artisanId) {
+      state.selectedArtisanId = artisanId;
+      navigateTo('view-user-perfil');
+      renderArtisanProfileView(artisanId);
+    }
+
+    function renderArtisanProfileView(artisanId) {
+      populateArtisanSelect();
+      const artisan = state.artisans.find(a => a.id === artisanId) || state.artisans[0];
+      if (!artisan) return;
+
+      document.getElementById('profile-artisan-selector').value = artisan.id;
+      document.getElementById('profile-portrait-container').innerHTML = renderArtisanPortraitSVG(artisan.avatar);
+      document.getElementById('profile-name').textContent = artisan.nombre;
+      document.getElementById('profile-location').textContent = `${artisan.municipio}, ${artisan.estado}`;
+      document.getElementById('profile-bio').textContent = artisan.bio;
+
+      document.getElementById('profile-techniques').innerHTML = artisan.tecnicas.map(t => `
+        <span class="px-3.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-bugambilia">${t}</span>
+      `).join('');
+
+      let items = state.products.filter(p => p.artesanaId === artisan.id);
+      if (items.length === 0) items = state.products.slice(0, 3);
+
+      document.getElementById('profile-gallery-grid').innerHTML = items.map(p => `
+        <div class="rounded-2xl border border-borde overflow-hidden bg-pergamino hover:shadow-md transition flex flex-col">
+          <div onclick="openProductPreview(${p.id})" class="h-40 overflow-hidden cursor-pointer">
+            ${renderProductArtworkSVG(p.categoria, p.variant)}
+          </div>
+          <div class="p-3.5 bg-white flex-1 flex flex-col justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-sm text-tinta">${p.nombre}</h3>
+              <p class="text-xs font-extrabold text-bugambilia mt-0.5">$${p.precio.toLocaleString('es-MX')} MXN</p>
+            </div>
+            <button onclick="addToCart(${p.id})" class="w-full py-1.5 rounded-xl bg-bugambilia hover:bg-bugambiliaOscura text-white text-xs font-bold transition cursor-pointer">
+              Agregar al carrito
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function contactCurrentArtisanWhatsApp() {
+      const artisan = state.artisans.find(a => a.id === state.selectedArtisanId) || state.artisans[0];
+      showToast(`Contacto por WhatsApp listo para ${artisan.nombre} (${artisan.municipio}, ${artisan.estado}).`);
+    }
+
+    function focusCurrentArtisanInMap() {
+      const artisan = state.artisans.find(a => a.id === state.selectedArtisanId) || state.artisans[0];
+      setMapStateFilter('Todos');
+      navigateTo('view-user-mapa');
+      setTimeout(() => selectMapPin(artisan.id), 120);
+    }
+
+    // =========================================================================
+    // MODO USUARIO: 4. TÉCNICAS
+    // =========================================================================
+    function renderTechniquesView() {
+      const grid = document.getElementById('techniques-grid');
+      grid.innerHTML = state.techniques.map(t => `
+        <article class="bg-white rounded-2xl border border-borde overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col">
+          <div class="h-40 border-b border-borde/60">
+            ${renderTechniqueSVG(t.id)}
+          </div>
+          <div class="p-6 space-y-2 flex-1 flex flex-col justify-between">
+            <div>
+              <h2 class="editorial-title text-2xl font-bold text-tinta">${t.nombre}</h2>
+              <p class="text-sm font-bold text-bugambilia mt-1">${t.descripcion}</p>
+              <p class="text-xs text-stone-600 mt-2 leading-relaxed"><span class="font-bold text-tinta">Ejemplo:</span> ${t.ejemplo}</p>
+            </div>
+            <div class="pt-3">
+              <button onclick="navigateTo('view-user-catalogo')" class="text-xs font-bold text-maya hover:underline cursor-pointer">
+                Explorar piezas en catálogo &rarr;
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    // =========================================================================
+    // MODO ADMINISTRADOR: 1. PANEL
+    // =========================================================================
+    function renderAdminPanel() {
+      document.getElementById('kpi-bordadoras').textContent = state.kpis.bordadoras;
+      document.getElementById('kpi-productos').textContent = state.kpis.productos;
+      document.getElementById('kpi-tecnicas').textContent = state.kpis.tecnicas;
+
+      document.getElementById('admin-activity-tbody').innerHTML = state.activities.map(act => `
+        <tr class="hover:bg-pergamino/70 transition">
+          <td class="py-3.5 px-6 font-bold text-tinta whitespace-nowrap">${act.fecha}</td>
+          <td class="py-3.5 px-6 text-stone-700">${act.actividad}</td>
+        </tr>
+      `).join('');
+    }
+
+    function recordActivity(text) {
+      const now = new Date();
+      const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+      const dateStr = `${now.getDate()} ${months[now.getMonth()]}`;
+      state.activities.unshift({ fecha: dateStr, actividad: text });
+      if (state.activities.length > 8) state.activities.pop();
+      renderAdminPanel();
+    }
+
+    // =========================================================================
+    // MODO ADMINISTRADOR: 2. BORDADORAS
+    // =========================================================================
+    function renderAdminArtisans() {
+      const q = (document.getElementById('admin-artisans-search')?.value || '').toLowerCase().trim();
+      const filtered = state.artisans.filter(a =>
+        !q ||
+        a.nombre.toLowerCase().includes(q) ||
+        a.municipio.toLowerCase().includes(q) ||
+        a.estado.toLowerCase().includes(q)
+      );
+
+      document.getElementById('admin-artisans-tbody').innerHTML = filtered.map(a => `
+        <tr class="hover:bg-pergamino/70 transition ${a.activo ? '' : 'opacity-65'}">
+          <td class="py-3.5 px-5">
+            <div class="w-11 h-11 rounded-xl overflow-hidden border border-borde">
+              ${renderArtisanPortraitSVG(a.avatar)}
+            </div>
+          </td>
+          <td class="py-3.5 px-5 font-bold text-tinta">${a.nombre}</td>
+          <td class="py-3.5 px-5 text-stone-700">${a.municipio}</td>
+          <td class="py-3.5 px-5">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${a.estado === 'Campeche' ? 'bg-oroClaro text-oro' : 'bg-mayaClaro text-maya'}">
+              ${a.estado}
+            </span>
+          </td>
+          <td class="py-3.5 px-5 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="openArtisanModal(${a.id})" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold transition cursor-pointer">
+                Editar
+              </button>
+              <button onclick="toggleArtisanStatus(${a.id})" class="px-2.5 py-1.5 rounded-lg ${a.activo ? 'bg-rose-50 hover:bg-rose-100 text-rose-700' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'} text-xs font-bold transition cursor-pointer">
+                ${a.activo ? 'Desactivar' : 'Activar'}
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openArtisanModal(id = null) {
+      if (id) {
+        const a = state.artisans.find(item => item.id === id);
+        if (!a) return;
+        document.getElementById('artisan-editor-title').textContent = 'Editar bordadora';
+        document.getElementById('artisan-form-id').value = a.id;
+        document.getElementById('artisan-form-name').value = a.nombre;
+        document.getElementById('artisan-form-municipality').value = a.municipio;
+        document.getElementById('artisan-form-state').value = a.estado;
+        document.getElementById('artisan-form-techs').value = a.tecnicas.join(', ');
+        document.getElementById('artisan-form-bio').value = a.bio;
+      } else {
+        document.getElementById('artisan-editor-title').textContent = 'Registrar bordadora';
+        document.getElementById('artisan-form-id').value = '';
+        document.getElementById('artisan-form-name').value = '';
+        document.getElementById('artisan-form-municipality').value = '';
+        document.getElementById('artisan-form-state').value = 'Campeche';
+        document.getElementById('artisan-form-techs').value = 'Punto de cruz, Xooc';
+        document.getElementById('artisan-form-bio').value = '';
+      }
+      openModal('modal-artisan-editor');
+    }
+
+    function saveArtisanForm(event) {
+      event.preventDefault();
+      const idVal = document.getElementById('artisan-form-id').value;
+      const nombre = document.getElementById('artisan-form-name').value.trim();
+      const municipio = document.getElementById('artisan-form-municipality').value.trim();
+      const estado = document.getElementById('artisan-form-state').value;
+      const tecnicas = document.getElementById('artisan-form-techs').value.split(',').map(s => s.trim()).filter(Boolean);
+      const bio = document.getElementById('artisan-form-bio').value.trim() || 'Bordadora tradicional de Campeche y Yucatán.';
+
+      if (idVal) {
+        const a = state.artisans.find(item => item.id === Number(idVal));
+        if (a) {
+          a.nombre = nombre;
+          a.municipio = municipio;
+          a.estado = estado;
+          a.tecnicas = tecnicas.length ? tecnicas : ['Punto de cruz'];
+          a.bio = bio;
+          recordActivity(`Se actualizó bordadora: ${nombre}`);
+          showToast(`Bordadora ${nombre} actualizada.`);
+        }
+      } else {
+        const x = estado === 'Campeche' ? 210 + Math.floor(Math.random() * 140) : 445 + Math.floor(Math.random() * 150);
+        const y = estado === 'Campeche' ? 275 + Math.floor(Math.random() * 110) : 135 + Math.floor(Math.random() * 90);
+        state.artisans.unshift({
+          id: Date.now(),
+          nombre,
+          municipio,
+          estado,
+          activo: true,
+          x,
+          y,
+          avatar: (state.artisans.length % 4) + 1,
+          tecnicas: tecnicas.length ? tecnicas : ['Punto de cruz'],
+          bio,
+          whatsapp: '529991000000'
+        });
+        state.kpis.bordadoras += 1;
+        recordActivity(`Registro de nueva bordadora: ${nombre}`);
+        showToast(`Bordadora ${nombre} registrada.`);
+      }
+
+      closeModal('modal-artisan-editor');
+      renderAdminArtisans();
+      renderAdminPanel();
+      renderCatalogGrid();
+      populateArtisanSelect();
+      renderMapPins();
+    }
+
+    function toggleArtisanStatus(id) {
+      const a = state.artisans.find(item => item.id === id);
+      if (!a) return;
+      a.activo = !a.activo;
+      recordActivity(`${a.activo ? 'Activación' : 'Desactivación'} de bordadora: ${a.nombre}`);
+      renderAdminArtisans();
+      populateArtisanSelect();
+      renderMapPins();
+      showToast(`${a.nombre} ahora está ${a.activo ? 'Activa' : 'Inactiva'}.`);
+    }
+
+    // =========================================================================
+    // MODO ADMINISTRADOR: 3. USUARIOS
+    // =========================================================================
+    function renderAdminUsers() {
+      document.getElementById('admin-users-tbody').innerHTML = state.users.map(u => `
+        <tr class="hover:bg-pergamino/70 transition">
+          <td class="py-3.5 px-5 font-bold text-tinta">${u.nombre}</td>
+          <td class="py-3.5 px-5 text-stone-600">${u.correo}</td>
+          <td class="py-3.5 px-5">
+            <select onchange="updateUserRole(${u.id}, this.value)" class="px-2.5 py-1 rounded-lg bg-pergamino border border-borde text-xs font-bold text-tinta outline-none focus:border-bugambilia cursor-pointer">
+              <option value="Administrador" ${u.rol === 'Administrador' ? 'selected' : ''}>Administrador</option>
+              <option value="Bordadora" ${u.rol === 'Bordadora' ? 'selected' : ''}>Bordadora</option>
+              <option value="Visitante" ${u.rol === 'Visitante' ? 'selected' : ''}>Visitante</option>
+            </select>
+          </td>
+          <td class="py-3.5 px-5">
+            <button onclick="toggleUserStatus(${u.id})" class="px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${u.estado === 'Activo' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-stone-200 text-stone-700 hover:bg-stone-300'}">
+              ${u.estado}
+            </button>
+          </td>
+          <td class="py-3.5 px-5 text-right">
+            <button onclick="deleteUser(${u.id})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer">
+              Eliminar
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function saveNewUserForm(event) {
+      event.preventDefault();
+      const nombre = document.getElementById('user-form-name').value.trim();
+      const correo = document.getElementById('user-form-email').value.trim();
+      const rol = document.getElementById('user-form-role').value;
+      const estado = document.getElementById('user-form-status').value;
+
+      state.users.push({
+        id: Date.now(),
+        nombre,
+        correo,
+        rol,
+        estado
+      });
+
+      event.target.reset();
+      closeModal('modal-new-user');
+      renderAdminUsers();
+      recordActivity(`Usuario registrado: ${nombre} (${rol})`);
+      showToast(`Usuario ${nombre} registrado.`);
+    }
+
+    function updateUserRole(id, newRole) {
+      const u = state.users.find(item => item.id === id);
+      if (!u) return;
+      u.rol = newRole;
+      recordActivity(`Rol actualizado para ${u.nombre}: ${newRole}`);
+      showToast(`Rol de ${u.nombre} actualizado a ${newRole}.`);
+    }
+
+    function toggleUserStatus(id) {
+      const u = state.users.find(item => item.id === id);
+      if (!u) return;
+      u.estado = u.estado === 'Activo' ? 'Inactivo' : 'Activo';
+      renderAdminUsers();
+      showToast(`Estado de ${u.nombre}: ${u.estado}.`);
+    }
+
+    function deleteUser(id) {
+      const idx = state.users.findIndex(u => u.id === id);
+      if (idx === -1) return;
+      const removed = state.users[idx];
+      state.users.splice(idx, 1);
+      renderAdminUsers();
+      showToast(`Usuario ${removed.nombre} eliminado.`);
+    }
+
+    // =========================================================================
+    // MODO ADMINISTRADOR: 4. ADMINISTRACIÓN (PRODUCTOS)
+    // =========================================================================
+    function renderAdminProducts() {
+      document.getElementById('admin-products-tbody').innerHTML = state.products.map(p => `
+        <tr class="hover:bg-pergamino/70 transition">
+          <td class="py-3 px-5">
+            <div class="w-12 h-12 rounded-xl overflow-hidden border border-borde bg-pergamino">
+              ${renderProductArtworkSVG(p.categoria, p.variant)}
+            </div>
+          </td>
+          <td class="py-3 px-5 font-bold text-tinta">${p.nombre}</td>
+          <td class="py-3 px-5 font-extrabold text-bugambilia">$${p.precio.toLocaleString('es-MX')} MXN</td>
+          <td class="py-3 px-5">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${p.estado === 'Activo' ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-700'}">
+              ${p.estado}
+            </span>
+          </td>
+          <td class="py-3 px-5 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="openProductModal(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold transition cursor-pointer">
+                Editar
+              </button>
+              <button onclick="deleteAdminProduct(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer">
+                Eliminar
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openProductModal(productId = null) {
+      const selectArtisan = document.getElementById('product-form-artisan');
+      selectArtisan.innerHTML = state.artisans.map(a => `<option value="${a.id}">${a.nombre}</option>`).join('');
+
+      if (productId) {
+        const p = state.products.find(item => item.id === productId);
+        if (!p) return;
+        document.getElementById('product-editor-title').textContent = 'Editar producto';
+        document.getElementById('product-form-id').value = p.id;
+        document.getElementById('product-form-name').value = p.nombre;
+        document.getElementById('product-form-cat').value = p.categoria;
+        document.getElementById('product-form-price').value = p.precio;
+        document.getElementById('product-form-artisan').value = p.artesanaId;
+        document.getElementById('product-form-status').value = p.estado;
+        document.getElementById('product-form-desc').value = p.descripcion;
+      } else {
+        document.getElementById('product-editor-title').textContent = 'Agregar producto';
+        document.getElementById('product-form-id').value = '';
+        document.getElementById('product-form-name').value = '';
+        document.getElementById('product-form-cat').value = 'Huipiles';
+        document.getElementById('product-form-price').value = '';
+        document.getElementById('product-form-status').value = 'Activo';
+        document.getElementById('product-form-desc').value = '';
+      }
+      openModal('modal-product-editor');
+    }
+
+    function saveProductForm(event) {
+      event.preventDefault();
+      const idVal = document.getElementById('product-form-id').value;
+      const nombre = document.getElementById('product-form-name').value.trim();
+      const categoria = document.getElementById('product-form-cat').value;
+      const precio = Number(document.getElementById('product-form-price').value) || 500;
+      const artesanaId = Number(document.getElementById('product-form-artisan').value) || 1;
+      const estado = document.getElementById('product-form-status').value;
+      const descripcion = document.getElementById('product-form-desc').value.trim() || 'Pieza bordada a mano en Campeche y Yucatán.';
+
+      if (idVal) {
+        const p = state.products.find(item => item.id === Number(idVal));
+        if (p) {
+          p.nombre = nombre;
+          p.categoria = categoria;
+          p.precio = precio;
+          p.artesanaId = artesanaId;
+          p.estado = estado;
+          p.descripcion = descripcion;
+          recordActivity(`Se actualizó un producto: ${nombre}`);
+          showToast(`Producto "${nombre}" actualizado.`);
+        }
+      } else {
+        state.products.unshift({
+          id: Date.now(),
+          nombre,
+          categoria,
+          precio,
+          artesanaId,
+          estado,
+          variant: (state.products.length % 4) + 1,
+          descripcion
+        });
+        state.kpis.productos += 1;
+        recordActivity(`Se agregó un producto: ${nombre}`);
+        showToast(`Producto "${nombre}" agregado.`);
+      }
+
+      closeModal('modal-product-editor');
+      renderAdminProducts();
+      renderCatalogGrid();
+      renderAdminPanel();
+    }
+
+    function deleteAdminProduct(productId) {
+      const idx = state.products.findIndex(p => p.id === productId);
+      if (idx === -1) return;
+      const removed = state.products[idx];
+      state.products.splice(idx, 1);
+      state.cart = state.cart.filter(c => c.productId !== productId);
+      state.kpis.productos = Math.max(0, state.kpis.productos - 1);
+      updateCartUI();
+      renderAdminProducts();
+      renderCatalogGrid();
+      renderAdminPanel();
+      showToast(`Producto "${removed.nombre}" eliminado.`);
+    }
+
+    // =========================================================================
+    // MODALES Y NOTIFICACIONES
+    // =========================================================================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto flex items-center gap-2.5 bg-cafe text-white px-4 py-3 rounded-2xl shadow-xl border border-oro/40 text-xs font-semibold transition-opacity duration-300';
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300 shrink-0"></span><span>${msg}</span>`;
+      box.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 2700);
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      setLoginType('usuario');
+      renderSidebarNav('usuario');
+      renderCatalogGrid();
+      renderMapPins();
+      renderArtisanProfileView(1);
+      renderTechniquesView();
+      renderAdminPanel();
+      renderAdminArtisans();
+      renderAdminUsers();
+      renderAdminProducts();
+      updateCartUI();
+    });
+  </script>
 </body>
 </html>
